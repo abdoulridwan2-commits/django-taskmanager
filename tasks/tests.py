@@ -1,3 +1,62 @@
-from django.test import TestCase
 
-# Create your tests here.
+from django.contrib.auth.models import User
+from rest_framework.test import APITestCase
+from rest_framework import status
+
+from .models import Task
+
+
+class TaskAPITestCase(APITestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='testuser',
+            password='password123'
+        )
+
+        self.client.force_authenticate(user=self.user)
+
+    # Test 1 : créer une tâche
+    def test_create_task(self):
+        data = {
+            'title': 'Apprendre les tests Django',
+            'description': 'Comprendre les tests automatisés',
+            'completed': False
+        }
+
+        response = self.client.post('/api/tasks/', data)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Task.objects.count(), 1)
+        self.assertEqual(Task.objects.first().owner, self.user)
+
+    # Test 2 : afficher ses propres tâches
+    def test_list_tasks(self):
+        Task.objects.create(
+            title='Ma tâche personnelle',
+            description='Une tâche de test',
+            owner=self.user
+        )
+
+        response = self.client.get('/api/tasks/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+
+    # Test 3 : empêcher l'accès aux tâches des autres utilisateurs
+    def test_user_cannot_see_other_users_tasks(self):
+        other_user = User.objects.create_user(
+            username='otheruser',
+            password='password123'
+        )
+
+        Task.objects.create(
+            title='Tâche privée',
+            description='Appartient à un autre utilisateur',
+            owner=other_user
+        )
+
+        response = self.client.get('/api/tasks/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 0)
