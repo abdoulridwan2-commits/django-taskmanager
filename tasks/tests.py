@@ -1,33 +1,34 @@
 
-# Importation du modèle User pour créer des utilisateurs de test.
+# Importer le modèle User pour créer des utilisateurs de test.
 from django.contrib.auth.models import User
 
-# Outils de test pour simuler les requêtes envoyées à notre API.
+# Importer APITestCase pour simuler les requêtes vers notre API.
 from rest_framework.test import APITestCase
 
-# Codes de réponse HTTP.
+# Importer les codes HTTP pour vérifier les réponses du serveur.
 from rest_framework import status
 
-# Importation du modèle Task.
+# Importer notre modèle Task.
 from .models import Task
 
 
-# Classe contenant tous les tests de notre API.
+# Cette classe regroupe tous les tests de notre API.
 class TaskAPITestCase(APITestCase):
 
-    # Cette méthode prépare les données avant chaque test.
+    # setUp() est exécutée avant chaque test.
+    # Elle prépare un utilisateur connecté pour nos tests.
     def setUp(self):
 
-        # Création d'un utilisateur de test.
+        # Créer un utilisateur dans la base de données temporaire.
         self.user = User.objects.create_user(
             username='bilali',
             password='password123'
         )
 
-        # Simulation de la connexion de cet utilisateur.
+        # Simuler la connexion de cet utilisateur.
         self.client.force_authenticate(user=self.user)
 
-    # TEST 1 : vérifier la création d'une tâche.
+    # TEST 1 : vérifier qu'un utilisateur peut créer une tâche.
     def test_create_task(self):
         data = {
             'title': 'Apprendre les tests Django',
@@ -35,13 +36,19 @@ class TaskAPITestCase(APITestCase):
             'completed': False
         }
 
+        # Envoyer une requête POST pour créer la tâche.
         response = self.client.post('/api/tasks/', data)
 
+        # Vérifier que le serveur confirme la création avec le code 201.
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        # Vérifier qu'une tâche existe dans la base.
         self.assertEqual(Task.objects.count(), 1)
+
+        # Vérifier que la tâche appartient à notre utilisateur.
         self.assertEqual(Task.objects.first().owner, self.user)
 
-    # TEST 2 : vérifier l'affichage de ses propres tâches.
+    # TEST 2 : vérifier qu'un utilisateur peut consulter ses tâches.
     def test_list_tasks(self):
         Task.objects.create(
             title='Ma tâche personnelle',
@@ -49,30 +56,39 @@ class TaskAPITestCase(APITestCase):
             owner=self.user
         )
 
+        # Envoyer une requête GET pour récupérer les tâches.
         response = self.client.get('/api/tasks/')
 
+        # Vérifier que la requête a réussi.
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        # Vérifier que l'API retourne une tâche.
         self.assertEqual(len(response.data), 1)
 
-    # TEST 3 : empêcher de voir les tâches des autres utilisateurs.
+    # TEST 3 : empêcher un utilisateur de voir les tâches des autres.
     def test_user_cannot_see_other_users_tasks(self):
+
+        # Créer un deuxième utilisateur.
         other_user = User.objects.create_user(
             username='otheruser',
             password='password123'
         )
 
+        # Créer une tâche appartenant au deuxième utilisateur.
         Task.objects.create(
             title='Tâche privée',
             description='Appartient à un autre utilisateur',
             owner=other_user
         )
 
+        # Notre utilisateur demande la liste de ses tâches.
         response = self.client.get('/api/tasks/')
 
+        # La requête est acceptée, mais aucune tâche ne doit être visible.
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data), 0)
 
-    # TEST 4 : vérifier la modification d'une tâche.
+    # TEST 4 : vérifier qu'un utilisateur peut modifier sa tâche.
     def test_update_task(self):
         task = Task.objects.create(
             title='Ancien titre',
@@ -80,37 +96,45 @@ class TaskAPITestCase(APITestCase):
             owner=self.user
         )
 
+        # Définir le nouveau titre.
         data = {
             'title': 'Nouveau titre'
         }
 
+        # PATCH permet de modifier certains champs sans tout remplacer.
         response = self.client.patch(
             f'/api/tasks/{task.id}/',
             data,
             format='json'
         )
 
+        # Vérifier que la modification a réussi.
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
+        # Recharger la tâche depuis la base de données.
         task.refresh_from_db()
+
+        # Vérifier que le nouveau titre est enregistré.
         self.assertEqual(task.title, 'Nouveau titre')
 
-    # TEST 5 : vérifier la suppression d'une tâche.
+    # TEST 5 : vérifier qu'un utilisateur peut supprimer sa tâche.
     def test_delete_task(self):
-        task = Task.objects.create(
+        Task.objects.create(
             title='Tâche à supprimer',
             description='Cette tâche sera supprimée',
             owner=self.user
         )
 
-        response = self.client.delete(
-            f'/api/tasks/{task.id}/'
-        )
+        # Envoyer une requête DELETE.
+        response = self.client.delete('/api/tasks/1/')
 
+        # Le code 204 confirme la suppression.
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+        # Vérifier qu'il ne reste aucune tâche.
         self.assertEqual(Task.objects.count(), 0)
 
-    # TEST 6 : empêcher la modification de la tâche d'un autre utilisateur.
+    # TEST 6 : empêcher un utilisateur de modifier la tâche d'un autre.
     def test_user_cannot_update_other_users_task(self):
         other_user = User.objects.create_user(
             username='otheruser',
@@ -133,12 +157,13 @@ class TaskAPITestCase(APITestCase):
             format='json'
         )
 
+        # La tâche n'est pas accessible à cet utilisateur.
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
         task.refresh_from_db()
         self.assertEqual(task.title, 'Tâche privée')
 
-    # TEST 7 : empêcher la suppression de la tâche d'un autre utilisateur.
+    # TEST 7 : empêcher un utilisateur de supprimer la tâche d'un autre.
     def test_user_cannot_delete_other_users_task(self):
         other_user = User.objects.create_user(
             username='otheruser',
@@ -156,6 +181,8 @@ class TaskAPITestCase(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        # Vérifier que la tâche existe toujours.
         self.assertTrue(Task.objects.filter(id=task.id).exists())
 
     # TEST 8 : empêcher un visiteur de consulter les tâches.
@@ -225,23 +252,46 @@ class TaskAPITestCase(APITestCase):
 
     # TEST 12 : empêcher la création d'une tâche avec un titre vide.
     def test_create_task_with_empty_title(self):
-
-        # Données envoyées avec un titre composé uniquement d'espaces.
         data = {
             'title': '   ',
             'description': 'Tester la validation du titre',
             'completed': False
         }
 
-        # On tente de créer la tâche.
         response = self.client.post(
             '/api/tasks/',
             data,
             format='json'
         )
 
-        # On attend une erreur 400 : les données ne sont pas valides.
+        # 400 signifie que les données envoyées sont invalides.
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-        # On vérifie qu'aucune tâche n'a été enregistrée.
+        # Aucune tâche ne doit être enregistrée.
         self.assertEqual(Task.objects.count(), 0)
+
+    # TEST 13 : vérifier le nettoyage des espaces autour du titre.
+    def test_create_task_with_spaces_in_title(self):
+
+        # On envoie un titre avec des espaces au début et à la fin.
+        data = {
+            'title': '   Apprendre Django   ',
+            'description': 'Tester le nettoyage automatique',
+            'completed': False
+        }
+
+        # Envoyer les données à l'API pour créer la tâche.
+        response = self.client.post(
+            '/api/tasks/',
+            data,
+            format='json'
+        )
+
+        # Vérifier que la création est acceptée.
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        # Récupérer la tâche créée dans la base de données.
+        task = Task.objects.get()
+
+        # Vérifier que les espaces ont été supprimés.
+        self.assertEqual(task.title, 'Apprendre Django')
