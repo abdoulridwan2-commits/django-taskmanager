@@ -100,3 +100,32 @@ class TaskAPITestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
 
         self.assertEqual(Task.objects.count(), 0)
+
+    # Test 6 : empêcher un utilisateur de modifier la tâche d'un autre
+    def test_user_cannot_update_other_users_task(self):
+        other_user = User.objects.create_user(
+            username='otheruser',
+            password='password123'
+        )
+
+        task = Task.objects.create(
+            title='Tâche privée',
+            description='Cette tâche appartient à un autre utilisateur',
+            owner=other_user
+        )
+
+        data = {
+            'title': 'Titre modifié illégalement'
+        }
+
+        response = self.client.patch(
+            f'/api/tasks/{task.id}/',
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        task.refresh_from_db()
+
+        self.assertEqual(task.title, 'Tâche privée')
