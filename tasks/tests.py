@@ -1,18 +1,18 @@
 
-# Importer timedelta pour calculer des dates passées et futures.
-from datetime import timedelta
-
 # Importer le modèle User pour créer des utilisateurs de test.
 from django.contrib.auth.models import User
-
-# Importer la date locale de Django.
-from django.utils import timezone
 
 # Importer APITestCase pour simuler les requêtes vers notre API.
 from rest_framework.test import APITestCase
 
 # Importer les codes HTTP pour vérifier les réponses du serveur.
 from rest_framework import status
+
+# Importer timedelta pour calculer des dates futures ou passées.
+from datetime import timedelta
+
+# Importer timezone pour récupérer la date locale actuelle.
+from django.utils import timezone
 
 # Importer notre modèle Task.
 from .models import Task
@@ -125,18 +125,14 @@ class TaskAPITestCase(APITestCase):
 
     # TEST 5 : vérifier qu'un utilisateur peut supprimer sa tâche.
     def test_delete_task(self):
-
-        # Créer une tâche et récupérer son identifiant.
         task = Task.objects.create(
             title='Tâche à supprimer',
             description='Cette tâche sera supprimée',
             owner=self.user
         )
 
-        # Envoyer une requête DELETE avec le véritable identifiant.
-        response = self.client.delete(
-            f'/api/tasks/{task.id}/'
-        )
+        # Envoyer une requête DELETE.
+        response = self.client.delete(f'/api/tasks/{task.id}/')
 
         # Le code 204 confirme la suppression.
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
@@ -306,11 +302,10 @@ class TaskAPITestCase(APITestCase):
         # Vérifier que les espaces ont été supprimés.
         self.assertEqual(task.title, 'Apprendre Django')
 
-    # TEST 14 : empêcher la création d'une tâche avec une description
-    # composée uniquement d'espaces.
+    # TEST 14 : empêcher une description composée uniquement d'espaces.
     def test_create_task_with_spaces_only_description(self):
 
-        # Préparer une tâche dont la description contient uniquement
+        # On prépare une tâche dont la description contient uniquement
         # des espaces.
         data = {
             'title': 'Apprendre Django',
@@ -334,28 +329,25 @@ class TaskAPITestCase(APITestCase):
         # Vérifier qu'aucune tâche n'a été enregistrée.
         self.assertEqual(Task.objects.count(), 0)
 
-    # TEST 15 : refuser une date limite située dans le passé.
+    # TEST 15 : empêcher la création d'une tâche avec une date passée.
     def test_create_task_with_past_due_date(self):
 
-        # Calculer une date située hier.
+        # Calculer une date située un jour avant aujourd'hui.
         past_date = timezone.localdate() - timedelta(days=1)
 
-        # Préparer les données de la tâche.
         data = {
-            'title': 'Terminer mon exercice Django',
-            'description': 'Tester une date limite passée',
-            'completed': False,
-            'due_date': past_date
+            'title': 'Tâche avec date passée',
+            'due_date': str(past_date)
         }
 
-        # Envoyer les données à l'API.
+        # Envoyer la demande de création à l'API.
         response = self.client.post(
             '/api/tasks/',
             data,
             format='json'
         )
 
-        # Vérifier que l'API refuse la date passée.
+        # La date passée doit être refusée.
         self.assertEqual(
             response.status_code,
             status.HTTP_400_BAD_REQUEST
@@ -364,38 +356,92 @@ class TaskAPITestCase(APITestCase):
         # Vérifier qu'aucune tâche n'a été créée.
         self.assertEqual(Task.objects.count(), 0)
 
-    # TEST 16 : accepter une date limite située dans le futur.
+    # TEST 16 : accepter la création d'une tâche avec une date future.
     def test_create_task_with_future_due_date(self):
 
-        # Calculer une date située demain.
+        # Calculer une date située un jour après aujourd'hui.
         future_date = timezone.localdate() + timedelta(days=1)
 
-        # Préparer les données de la tâche.
         data = {
-            'title': 'Terminer mon projet Django',
-            'description': 'Tester une date limite future',
-            'completed': False,
-            'due_date': future_date
+            'title': 'Tâche avec date future',
+            'due_date': str(future_date)
         }
 
-        # Envoyer les données à l'API.
+        # Envoyer la demande de création.
         response = self.client.post(
             '/api/tasks/',
             data,
             format='json'
         )
 
-        # Vérifier que l'API accepte la création.
+        # Vérifier que la création est acceptée.
         self.assertEqual(
             response.status_code,
             status.HTTP_201_CREATED
         )
 
-        # Vérifier qu'une tâche a bien été enregistrée.
-        self.assertEqual(Task.objects.count(), 1)
-
-        # Récupérer la tâche créée.
+        # Vérifier que la date a bien été enregistrée.
         task = Task.objects.get()
-
-        # Vérifier que la date limite est correctement enregistrée.
         self.assertEqual(task.due_date, future_date)
+
+    # TEST 17 : accepter la modification avec une date future.
+    def test_update_task_with_future_due_date(self):
+
+        # Créer une tâche qui n'a pas encore de date limite.
+        task = Task.objects.create(
+            title='Tâche à modifier',
+            owner=self.user
+        )
+
+        # Calculer une date située cinq jours dans le futur.
+        future_date = timezone.localdate() + timedelta(days=5)
+
+        # Modifier uniquement la date limite avec PATCH.
+        response = self.client.patch(
+            f'/api/tasks/{task.id}/',
+            {'due_date': str(future_date)},
+            format='json'
+        )
+
+        # Vérifier que la modification a réussi.
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK
+        )
+
+        # Recharger la tâche depuis la base de données.
+        task.refresh_from_db()
+
+        # Vérifier que la nouvelle date est enregistrée.
+        self.assertEqual(task.due_date, future_date)
+
+    # TEST 18 : refuser la modification avec une date passée.
+    def test_update_task_with_past_due_date(self):
+
+        # Créer une tâche sans date limite.
+        task = Task.objects.create(
+            title='Tâche à modifier',
+            owner=self.user
+        )
+
+        # Calculer une date située un jour dans le passé.
+        past_date = timezone.localdate() - timedelta(days=1)
+
+        # Essayer de modifier la date limite.
+        response = self.client.patch(
+            f'/api/tasks/{task.id}/',
+            {'due_date': str(past_date)},
+            format='json'
+        )
+
+        # Vérifier que l'API refuse cette modification.
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST
+        )
+
+        # Recharger la tâche pour vérifier son état réel.
+        task.refresh_from_db()
+
+        # La date doit toujours être vide : la modification a été refusée.
+        self.assertIsNone(task.due_date)
