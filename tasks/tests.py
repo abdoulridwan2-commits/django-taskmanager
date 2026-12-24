@@ -10,7 +10,7 @@ class TaskAPITestCase(APITestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            username='testuser',
+            username='bilali',
             password='password123'
         )
 
@@ -84,3 +84,19 @@ class TaskAPITestCase(APITestCase):
         task.refresh_from_db()
 
         self.assertEqual(task.title, 'Nouveau titre')
+
+    # Test 5 : supprimer une tâche
+    def test_delete_task(self):
+        task = Task.objects.create(
+            title='Tâche à supprimer',
+            description='Cette tâche sera supprimée',
+            owner=self.user
+        )
+
+        response = self.client.delete(
+            f'/api/tasks/{task.id}/'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+        self.assertEqual(Task.objects.count(), 0)
