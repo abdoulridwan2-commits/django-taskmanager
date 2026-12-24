@@ -129,3 +129,24 @@ class TaskAPITestCase(APITestCase):
         task.refresh_from_db()
 
         self.assertEqual(task.title, 'Tâche privée')
+
+    # Test 7 : empêcher un utilisateur de supprimer la tâche d'un autre
+    def test_user_cannot_delete_other_users_task(self):
+        other_user = User.objects.create_user(
+            username='otheruser',
+            password='password123'
+        )
+
+        task = Task.objects.create(
+            title='Tâche privée',
+            description='Cette tâche appartient à un autre utilisateur',
+            owner=other_user
+        )
+
+        response = self.client.delete(
+            f'/api/tasks/{task.id}/'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        self.assertTrue(Task.objects.filter(id=task.id).exists())
