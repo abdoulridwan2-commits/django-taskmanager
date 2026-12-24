@@ -6,12 +6,9 @@ from rest_framework import serializers
 from .models import Task
 
 
-# Transformer les objets Task en données JSON
-# et valider les données reçues par notre API.
 class TaskSerializer(serializers.ModelSerializer):
 
-    # Garder les espaces reçus pour pouvoir les contrôler nous-mêmes.
-    # Une description réellement vide reste autorisée.
+    # Conserver les espaces reçus pour contrôler nous-mêmes la description.
     description = serializers.CharField(
         required=False,
         allow_blank=True,
@@ -19,39 +16,46 @@ class TaskSerializer(serializers.ModelSerializer):
     )
 
     class Meta:
-        # Indiquer le modèle utilisé par ce serializer.
+        # Modèle utilisé par le serializer.
         model = Task
 
         # Exposer tous les champs du modèle.
         fields = '__all__'
 
-        # L'utilisateur ne peut pas choisir lui-même son propriétaire.
+        # Le propriétaire est défini automatiquement dans views.py.
         read_only_fields = ('owner',)
 
-    # Validation personnalisée du titre.
+    # Valider le titre individuellement.
     def validate_title(self, value):
-
-        # Refuser un titre composé uniquement d'espaces.
         if not value.strip():
             raise serializers.ValidationError(
                 "Le titre de la tâche ne peut pas être vide."
             )
 
-        # Supprimer les espaces inutiles autour du titre.
         return value.strip()
 
-    # Validation personnalisée de la description.
+    # Valider la description individuellement.
     def validate_description(self, value):
-
-        # Refuser une description composée uniquement d'espaces.
         if value and not value.strip():
             raise serializers.ValidationError(
                 "La description ne peut pas contenir uniquement des espaces."
             )
 
-        # Autoriser une description réellement vide.
         if not value:
             return value
 
-        # Nettoyer les espaces au début et à la fin.
         return value.strip()
+
+    # Valider plusieurs champs ensemble.
+    def validate(self, data):
+
+        # Récupérer la date limite si elle est fournie.
+        due_date = data.get('due_date')
+
+        # La date limite est facultative.
+        # Si elle n'est pas fournie, aucune erreur n'est déclenchée.
+        if due_date is None:
+            return data
+
+        # Retourner les données validées.
+        return data
