@@ -60,3 +60,27 @@ class TaskAPITestCase(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data), 0)
+
+    # Test 4 : modifier une tâche
+    def test_update_task(self):
+        task = Task.objects.create(
+            title='Ancien titre',
+            description='Ancienne description',
+            owner=self.user
+        )
+
+        data = {
+            'title': 'Nouveau titre'
+        }
+
+        response = self.client.patch(
+            f'/api/tasks/{task.id}/',
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        task.refresh_from_db()
+
+        self.assertEqual(task.title, 'Nouveau titre')
