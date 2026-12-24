@@ -1,37 +1,57 @@
 
+# Importer les outils de sérialisation de Django REST Framework.
 from rest_framework import serializers
+
+# Importer notre modèle Task.
 from .models import Task
 
 
+# Transformer les objets Task en données JSON
+# et valider les données reçues par notre API.
 class TaskSerializer(serializers.ModelSerializer):
+
+    # Garder les espaces reçus pour pouvoir les contrôler nous-mêmes.
+    # Une description réellement vide reste autorisée.
+    description = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        trim_whitespace=False
+    )
+
     class Meta:
-        # Indique le modèle Django utilisé par ce serializer.
+        # Indiquer le modèle utilisé par ce serializer.
         model = Task
 
-        # Expose tous les champs du modèle dans l'API.
+        # Exposer tous les champs du modèle.
         fields = '__all__'
 
-        # Empêche un utilisateur de choisir lui-même le propriétaire.
+        # L'utilisateur ne peut pas choisir lui-même son propriétaire.
         read_only_fields = ('owner',)
 
+    # Validation personnalisée du titre.
     def validate_title(self, value):
-        # Refuse un titre composé uniquement d'espaces.
+
+        # Refuser un titre composé uniquement d'espaces.
         if not value.strip():
             raise serializers.ValidationError(
                 "Le titre de la tâche ne peut pas être vide."
             )
 
-        # Supprime les espaces inutiles autour du titre.
+        # Supprimer les espaces inutiles autour du titre.
         return value.strip()
 
+    # Validation personnalisée de la description.
     def validate_description(self, value):
-        # Une description vide est autorisée.
-        # En revanche, une description composée uniquement d'espaces
-        # n'apporte aucune information : on la refuse.
+
+        # Refuser une description composée uniquement d'espaces.
         if value and not value.strip():
             raise serializers.ValidationError(
                 "La description ne peut pas contenir uniquement des espaces."
             )
 
-        # Nettoie les espaces au début et à la fin.
+        # Autoriser une description réellement vide.
+        if not value:
+            return value
+
+        # Nettoyer les espaces au début et à la fin.
         return value.strip()

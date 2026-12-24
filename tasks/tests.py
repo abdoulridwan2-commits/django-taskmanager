@@ -295,3 +295,30 @@ class TaskAPITestCase(APITestCase):
 
         # Vérifier que les espaces ont été supprimés.
         self.assertEqual(task.title, 'Apprendre Django')
+    # TEST 14 : empêcher la création d'une tâche avec une description
+    # composée uniquement d'espaces.
+    def test_create_task_with_spaces_only_description(self):
+
+        # On prépare une tâche dont la description contient uniquement
+        # des espaces.
+        data = {
+            'title': 'Apprendre Django',
+            'description': '     ',
+            'completed': False
+        }
+
+        # Envoyer les données à l'API.
+        response = self.client.post(
+            '/api/tasks/',
+            data,
+            format='json'
+        )
+
+        # Vérifier que l'API refuse les données avec le code HTTP 400.
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST
+        )
+
+        # Vérifier qu'aucune tâche n'a été enregistrée.
+        self.assertEqual(Task.objects.count(), 0)
