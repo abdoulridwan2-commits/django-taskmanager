@@ -150,3 +150,11 @@ class TaskAPITestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
         self.assertTrue(Task.objects.filter(id=task.id).exists())
+
+    # Test 8 : empêcher un visiteur non connecté de consulter les tâches
+    def test_unauthenticated_user_cannot_list_tasks(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.get('/api/tasks/')
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
