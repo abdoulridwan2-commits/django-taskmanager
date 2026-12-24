@@ -82,7 +82,6 @@ class TaskAPITestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         task.refresh_from_db()
-
         self.assertEqual(task.title, 'Nouveau titre')
 
     # Test 5 : supprimer une tâche
@@ -170,3 +169,28 @@ class TaskAPITestCase(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(Task.objects.count(), 0)
+
+    # Test 10 : empêcher un visiteur non connecté de modifier une tâche
+    def test_unauthenticated_user_cannot_update_task(self):
+        task = Task.objects.create(
+            title='Tâche originale',
+            description='Cette tâche ne doit pas être modifiée',
+            owner=self.user
+        )
+
+        self.client.force_authenticate(user=None)
+
+        data = {
+            'title': 'Titre modifié sans autorisation'
+        }
+
+        response = self.client.patch(
+            f'/api/tasks/{task.id}/',
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        task.refresh_from_db()
+        self.assertEqual(task.title, 'Tâche originale')
