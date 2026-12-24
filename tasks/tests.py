@@ -98,7 +98,6 @@ class TaskAPITestCase(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
-
         self.assertEqual(Task.objects.count(), 0)
 
     # Test 6 : empêcher un utilisateur de modifier la tâche d'un autre
@@ -127,7 +126,6 @@ class TaskAPITestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
         task.refresh_from_db()
-
         self.assertEqual(task.title, 'Tâche privée')
 
     # Test 7 : empêcher un utilisateur de supprimer la tâche d'un autre
@@ -148,7 +146,6 @@ class TaskAPITestCase(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-
         self.assertTrue(Task.objects.filter(id=task.id).exists())
 
     # Test 8 : empêcher un visiteur non connecté de consulter les tâches
@@ -158,3 +155,18 @@ class TaskAPITestCase(APITestCase):
         response = self.client.get('/api/tasks/')
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    # Test 9 : empêcher un visiteur non connecté de créer une tâche
+    def test_unauthenticated_user_cannot_create_task(self):
+        self.client.force_authenticate(user=None)
+
+        data = {
+            'title': 'Tâche créée sans connexion',
+            'description': 'Cette création doit être refusée',
+            'completed': False
+        }
+
+        response = self.client.post('/api/tasks/', data)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(Task.objects.count(), 0)
