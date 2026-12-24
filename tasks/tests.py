@@ -1,6 +1,12 @@
 
+# Importer timedelta pour calculer des dates passées et futures.
+from datetime import timedelta
+
 # Importer le modèle User pour créer des utilisateurs de test.
 from django.contrib.auth.models import User
+
+# Importer la date locale de Django.
+from django.utils import timezone
 
 # Importer APITestCase pour simuler les requêtes vers notre API.
 from rest_framework.test import APITestCase
@@ -119,14 +125,18 @@ class TaskAPITestCase(APITestCase):
 
     # TEST 5 : vérifier qu'un utilisateur peut supprimer sa tâche.
     def test_delete_task(self):
-        Task.objects.create(
+
+        # Créer une tâche et récupérer son identifiant.
+        task = Task.objects.create(
             title='Tâche à supprimer',
             description='Cette tâche sera supprimée',
             owner=self.user
         )
 
-        # Envoyer une requête DELETE.
-        response = self.client.delete('/api/tasks/1/')
+        # Envoyer une requête DELETE avec le véritable identifiant.
+        response = self.client.delete(
+            f'/api/tasks/{task.id}/'
+        )
 
         # Le code 204 confirme la suppression.
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
@@ -295,11 +305,12 @@ class TaskAPITestCase(APITestCase):
 
         # Vérifier que les espaces ont été supprimés.
         self.assertEqual(task.title, 'Apprendre Django')
+
     # TEST 14 : empêcher la création d'une tâche avec une description
     # composée uniquement d'espaces.
     def test_create_task_with_spaces_only_description(self):
 
-        # On prépare une tâche dont la description contient uniquement
+        # Préparer une tâche dont la description contient uniquement
         # des espaces.
         data = {
             'title': 'Apprendre Django',
@@ -322,3 +333,69 @@ class TaskAPITestCase(APITestCase):
 
         # Vérifier qu'aucune tâche n'a été enregistrée.
         self.assertEqual(Task.objects.count(), 0)
+
+    # TEST 15 : refuser une date limite située dans le passé.
+    def test_create_task_with_past_due_date(self):
+
+        # Calculer une date située hier.
+        past_date = timezone.localdate() - timedelta(days=1)
+
+        # Préparer les données de la tâche.
+        data = {
+            'title': 'Terminer mon exercice Django',
+            'description': 'Tester une date limite passée',
+            'completed': False,
+            'due_date': past_date
+        }
+
+        # Envoyer les données à l'API.
+        response = self.client.post(
+            '/api/tasks/',
+            data,
+            format='json'
+        )
+
+        # Vérifier que l'API refuse la date passée.
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST
+        )
+
+        # Vérifier qu'aucune tâche n'a été créée.
+        self.assertEqual(Task.objects.count(), 0)
+
+    # TEST 16 : accepter une date limite située dans le futur.
+    def test_create_task_with_future_due_date(self):
+
+        # Calculer une date située demain.
+        future_date = timezone.localdate() + timedelta(days=1)
+
+        # Préparer les données de la tâche.
+        data = {
+            'title': 'Terminer mon projet Django',
+            'description': 'Tester une date limite future',
+            'completed': False,
+            'due_date': future_date
+        }
+
+        # Envoyer les données à l'API.
+        response = self.client.post(
+            '/api/tasks/',
+            data,
+            format='json'
+        )
+
+        # Vérifier que l'API accepte la création.
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_201_CREATED
+        )
+
+        # Vérifier qu'une tâche a bien été enregistrée.
+        self.assertEqual(Task.objects.count(), 1)
+
+        # Récupérer la tâche créée.
+        task = Task.objects.get()
+
+        # Vérifier que la date limite est correctement enregistrée.
+        self.assertEqual(task.due_date, future_date)
