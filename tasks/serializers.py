@@ -2,13 +2,16 @@
 # Importer les outils de sérialisation de Django REST Framework.
 from rest_framework import serializers
 
+# Importer la date locale de Django.
+from django.utils import timezone
+
 # Importer notre modèle Task.
 from .models import Task
 
 
 class TaskSerializer(serializers.ModelSerializer):
 
-    # Conserver les espaces reçus pour contrôler nous-mêmes la description.
+    # Conserver les espaces pour effectuer notre propre validation.
     description = serializers.CharField(
         required=False,
         allow_blank=True,
@@ -46,16 +49,20 @@ class TaskSerializer(serializers.ModelSerializer):
 
         return value.strip()
 
-    # Valider plusieurs champs ensemble.
+    # Valider plusieurs champs et règles ensemble.
     def validate(self, data):
 
-        # Récupérer la date limite si elle est fournie.
+        # Récupérer la date limite.
         due_date = data.get('due_date')
 
-        # La date limite est facultative.
-        # Si elle n'est pas fournie, aucune erreur n'est déclenchée.
-        if due_date is None:
-            return data
+        # Récupérer la date actuelle selon le fuseau horaire de Django.
+        today = timezone.localdate()
 
-        # Retourner les données validées.
+        # Refuser une date limite antérieure à aujourd'hui.
+        if due_date and due_date < today:
+            raise serializers.ValidationError({
+                'due_date': "La date limite ne peut pas être dans le passé."
+            })
+
+        # Retourner les données si toutes les validations passent.
         return data
