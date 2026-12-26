@@ -38,7 +38,7 @@ class TaskAPITestCase(APITestCase):
             'completed': False
         }
 
-        response = self.client.post('/api/tasks/', data)
+        response = self.client.post('/api/tasks/', data, format='json')
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(Task.objects.count(), 1)
@@ -175,7 +175,7 @@ class TaskAPITestCase(APITestCase):
             'completed': False
         }
 
-        response = self.client.post('/api/tasks/', data)
+        response = self.client.post('/api/tasks/', data, format='json')
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(Task.objects.count(), 0)
@@ -228,11 +228,7 @@ class TaskAPITestCase(APITestCase):
             'completed': False
         }
 
-        response = self.client.post(
-            '/api/tasks/',
-            data,
-            format='json'
-        )
+        response = self.client.post('/api/tasks/', data, format='json')
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Task.objects.count(), 0)
@@ -245,11 +241,7 @@ class TaskAPITestCase(APITestCase):
             'completed': False
         }
 
-        response = self.client.post(
-            '/api/tasks/',
-            data,
-            format='json'
-        )
+        response = self.client.post('/api/tasks/', data, format='json')
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
@@ -264,11 +256,7 @@ class TaskAPITestCase(APITestCase):
             'completed': False
         }
 
-        response = self.client.post(
-            '/api/tasks/',
-            data,
-            format='json'
-        )
+        response = self.client.post('/api/tasks/', data, format='json')
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Task.objects.count(), 0)
@@ -282,11 +270,7 @@ class TaskAPITestCase(APITestCase):
             'due_date': str(past_date)
         }
 
-        response = self.client.post(
-            '/api/tasks/',
-            data,
-            format='json'
-        )
+        response = self.client.post('/api/tasks/', data, format='json')
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Task.objects.count(), 0)
@@ -300,11 +284,7 @@ class TaskAPITestCase(APITestCase):
             'due_date': str(future_date)
         }
 
-        response = self.client.post(
-            '/api/tasks/',
-            data,
-            format='json'
-        )
+        response = self.client.post('/api/tasks/', data, format='json')
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
@@ -409,3 +389,76 @@ class TaskAPITestCase(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data), 2)
+
+    # TEST 22 : créer une tâche avec une priorité faible.
+    def test_create_task_with_low_priority(self):
+        data = {
+            'title': 'Tâche de priorité faible',
+            'priority': 'low'
+        }
+
+        response = self.client.post(
+            '/api/tasks/',
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        task = Task.objects.get()
+        self.assertEqual(task.priority, 'low')
+        self.assertEqual(response.data['data']['priority'], 'low')
+
+    # TEST 23 : créer une tâche avec une priorité moyenne.
+    def test_create_task_with_medium_priority(self):
+        data = {
+            'title': 'Tâche de priorité moyenne',
+            'priority': 'medium'
+        }
+
+        response = self.client.post(
+            '/api/tasks/',
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        task = Task.objects.get()
+        self.assertEqual(task.priority, 'medium')
+        self.assertEqual(response.data['data']['priority'], 'medium')
+
+    # TEST 24 : créer une tâche avec une priorité élevée.
+    def test_create_task_with_high_priority(self):
+        data = {
+            'title': 'Tâche de priorité élevée',
+            'priority': 'high'
+        }
+
+        response = self.client.post(
+            '/api/tasks/',
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        task = Task.objects.get()
+        self.assertEqual(task.priority, 'high')
+        self.assertEqual(response.data['data']['priority'], 'high')
+
+    # TEST 25 : refuser une priorité qui n'existe pas.
+    def test_create_task_with_invalid_priority(self):
+        data = {
+            'title': 'Tâche avec priorité invalide',
+            'priority': 'urgent'
+        }
+
+        response = self.client.post(
+            '/api/tasks/',
+            data,
+            format='json'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Task.objects.count(), 0)
