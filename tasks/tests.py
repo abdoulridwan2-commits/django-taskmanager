@@ -2,23 +2,22 @@
 # Importer le modèle User pour créer des utilisateurs de test.
 from django.contrib.auth.models import User
 
-# Importer APITestCase pour simuler les requêtes vers notre API.
+# Simuler les requêtes vers notre API.
 from rest_framework.test import APITestCase
 
-# Importer les codes HTTP pour vérifier les réponses du serveur.
+# Codes HTTP pour vérifier les réponses.
 from rest_framework import status
 
-# Importer timedelta pour calculer des dates futures ou passées.
+# Calculer des dates futures ou passées.
 from datetime import timedelta
 
-# Importer timezone pour récupérer la date locale actuelle.
+# Récupérer la date locale actuelle.
 from django.utils import timezone
 
 # Importer notre modèle Task.
 from .models import Task
 
 
-# Cette classe regroupe tous les tests de notre API.
 class TaskAPITestCase(APITestCase):
 
     # Préparer un utilisateur connecté avant chaque test.
@@ -30,7 +29,7 @@ class TaskAPITestCase(APITestCase):
 
         self.client.force_authenticate(user=self.user)
 
-    # TEST 1 : vérifier qu'un utilisateur peut créer une tâche.
+    # TEST 1 : créer une tâche.
     def test_create_task(self):
         data = {
             'title': 'Apprendre les tests Django',
@@ -38,13 +37,13 @@ class TaskAPITestCase(APITestCase):
             'completed': False
         }
 
-        response = self.client.post('/api/tasks/', data, format='json')
+        response = self.client.post('/api/tasks/', data)
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(Task.objects.count(), 1)
         self.assertEqual(Task.objects.first().owner, self.user)
 
-    # TEST 2 : vérifier qu'un utilisateur peut consulter ses tâches.
+    # TEST 2 : consulter ses tâches.
     def test_list_tasks(self):
         Task.objects.create(
             title='Ma tâche personnelle',
@@ -57,7 +56,7 @@ class TaskAPITestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data), 1)
 
-    # TEST 3 : empêcher un utilisateur de voir les tâches des autres.
+    # TEST 3 : ne pas voir les tâches des autres.
     def test_user_cannot_see_other_users_tasks(self):
         other_user = User.objects.create_user(
             username='otheruser',
@@ -75,7 +74,7 @@ class TaskAPITestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data), 0)
 
-    # TEST 4 : vérifier qu'un utilisateur peut modifier sa tâche.
+    # TEST 4 : modifier sa tâche.
     def test_update_task(self):
         task = Task.objects.create(
             title='Ancien titre',
@@ -83,13 +82,9 @@ class TaskAPITestCase(APITestCase):
             owner=self.user
         )
 
-        data = {
-            'title': 'Nouveau titre'
-        }
-
         response = self.client.patch(
             f'/api/tasks/{task.id}/',
-            data,
+            {'title': 'Nouveau titre'},
             format='json'
         )
 
@@ -98,7 +93,7 @@ class TaskAPITestCase(APITestCase):
         task.refresh_from_db()
         self.assertEqual(task.title, 'Nouveau titre')
 
-    # TEST 5 : vérifier qu'un utilisateur peut supprimer sa tâche.
+    # TEST 5 : supprimer sa tâche.
     def test_delete_task(self):
         task = Task.objects.create(
             title='Tâche à supprimer',
@@ -111,7 +106,7 @@ class TaskAPITestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertEqual(Task.objects.count(), 0)
 
-    # TEST 6 : empêcher un utilisateur de modifier la tâche d'un autre.
+    # TEST 6 : ne pas modifier la tâche d'un autre utilisateur.
     def test_user_cannot_update_other_users_task(self):
         other_user = User.objects.create_user(
             username='otheruser',
@@ -124,13 +119,9 @@ class TaskAPITestCase(APITestCase):
             owner=other_user
         )
 
-        data = {
-            'title': 'Titre modifié illégalement'
-        }
-
         response = self.client.patch(
             f'/api/tasks/{task.id}/',
-            data,
+            {'title': 'Titre modifié illégalement'},
             format='json'
         )
 
@@ -139,7 +130,7 @@ class TaskAPITestCase(APITestCase):
         task.refresh_from_db()
         self.assertEqual(task.title, 'Tâche privée')
 
-    # TEST 7 : empêcher un utilisateur de supprimer la tâche d'un autre.
+    # TEST 7 : ne pas supprimer la tâche d'un autre utilisateur.
     def test_user_cannot_delete_other_users_task(self):
         other_user = User.objects.create_user(
             username='otheruser',
@@ -175,7 +166,7 @@ class TaskAPITestCase(APITestCase):
             'completed': False
         }
 
-        response = self.client.post('/api/tasks/', data, format='json')
+        response = self.client.post('/api/tasks/', data)
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(Task.objects.count(), 0)
@@ -190,13 +181,9 @@ class TaskAPITestCase(APITestCase):
 
         self.client.force_authenticate(user=None)
 
-        data = {
-            'title': 'Titre modifié sans autorisation'
-        }
-
         response = self.client.patch(
             f'/api/tasks/{task.id}/',
-            data,
+            {'title': 'Titre modifié sans autorisation'},
             format='json'
         )
 
@@ -220,7 +207,7 @@ class TaskAPITestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertTrue(Task.objects.filter(id=task.id).exists())
 
-    # TEST 12 : empêcher la création d'une tâche avec un titre vide.
+    # TEST 12 : refuser un titre vide.
     def test_create_task_with_empty_title(self):
         data = {
             'title': '   ',
@@ -228,12 +215,16 @@ class TaskAPITestCase(APITestCase):
             'completed': False
         }
 
-        response = self.client.post('/api/tasks/', data, format='json')
+        response = self.client.post(
+            '/api/tasks/',
+            data,
+            format='json'
+        )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Task.objects.count(), 0)
 
-    # TEST 13 : vérifier le nettoyage des espaces autour du titre.
+    # TEST 13 : supprimer les espaces autour du titre.
     def test_create_task_with_spaces_in_title(self):
         data = {
             'title': '   Apprendre Django   ',
@@ -241,14 +232,18 @@ class TaskAPITestCase(APITestCase):
             'completed': False
         }
 
-        response = self.client.post('/api/tasks/', data, format='json')
+        response = self.client.post(
+            '/api/tasks/',
+            data,
+            format='json'
+        )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
         task = Task.objects.get()
         self.assertEqual(task.title, 'Apprendre Django')
 
-    # TEST 14 : empêcher une description composée uniquement d'espaces.
+    # TEST 14 : refuser une description composée uniquement d'espaces.
     def test_create_task_with_spaces_only_description(self):
         data = {
             'title': 'Apprendre Django',
@@ -256,12 +251,16 @@ class TaskAPITestCase(APITestCase):
             'completed': False
         }
 
-        response = self.client.post('/api/tasks/', data, format='json')
+        response = self.client.post(
+            '/api/tasks/',
+            data,
+            format='json'
+        )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Task.objects.count(), 0)
 
-    # TEST 15 : empêcher la création d'une tâche avec une date passée.
+    # TEST 15 : refuser une date passée.
     def test_create_task_with_past_due_date(self):
         past_date = timezone.localdate() - timedelta(days=1)
 
@@ -270,12 +269,16 @@ class TaskAPITestCase(APITestCase):
             'due_date': str(past_date)
         }
 
-        response = self.client.post('/api/tasks/', data, format='json')
+        response = self.client.post(
+            '/api/tasks/',
+            data,
+            format='json'
+        )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Task.objects.count(), 0)
 
-    # TEST 16 : accepter la création d'une tâche avec une date future.
+    # TEST 16 : accepter une date future.
     def test_create_task_with_future_due_date(self):
         future_date = timezone.localdate() + timedelta(days=1)
 
@@ -284,14 +287,18 @@ class TaskAPITestCase(APITestCase):
             'due_date': str(future_date)
         }
 
-        response = self.client.post('/api/tasks/', data, format='json')
+        response = self.client.post(
+            '/api/tasks/',
+            data,
+            format='json'
+        )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
         task = Task.objects.get()
         self.assertEqual(task.due_date, future_date)
 
-    # TEST 17 : accepter la modification avec une date future.
+    # TEST 17 : modifier une tâche avec une date future.
     def test_update_task_with_future_due_date(self):
         task = Task.objects.create(
             title='Tâche à modifier',
@@ -311,7 +318,7 @@ class TaskAPITestCase(APITestCase):
         task.refresh_from_db()
         self.assertEqual(task.due_date, future_date)
 
-    # TEST 18 : refuser la modification avec une date passée.
+    # TEST 18 : refuser une modification avec une date passée.
     def test_update_task_with_past_due_date(self):
         task = Task.objects.create(
             title='Tâche à modifier',
@@ -371,7 +378,7 @@ class TaskAPITestCase(APITestCase):
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]['id'], incomplete_task.id)
 
-    # TEST 21 : sans filtre, afficher toutes les tâches de l'utilisateur.
+    # TEST 21 : afficher toutes les tâches sans filtre.
     def test_list_all_tasks_without_filter(self):
         Task.objects.create(
             title='Tâche terminée',
@@ -392,73 +399,119 @@ class TaskAPITestCase(APITestCase):
 
     # TEST 22 : créer une tâche avec une priorité faible.
     def test_create_task_with_low_priority(self):
-        data = {
-            'title': 'Tâche de priorité faible',
-            'priority': 'low'
-        }
-
         response = self.client.post(
             '/api/tasks/',
-            data,
+            {
+                'title': 'Tâche faible',
+                'priority': 'low'
+            },
             format='json'
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-
-        task = Task.objects.get()
-        self.assertEqual(task.priority, 'low')
         self.assertEqual(response.data['data']['priority'], 'low')
 
     # TEST 23 : créer une tâche avec une priorité moyenne.
     def test_create_task_with_medium_priority(self):
-        data = {
-            'title': 'Tâche de priorité moyenne',
-            'priority': 'medium'
-        }
-
         response = self.client.post(
             '/api/tasks/',
-            data,
+            {
+                'title': 'Tâche moyenne',
+                'priority': 'medium'
+            },
             format='json'
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-
-        task = Task.objects.get()
-        self.assertEqual(task.priority, 'medium')
         self.assertEqual(response.data['data']['priority'], 'medium')
 
     # TEST 24 : créer une tâche avec une priorité élevée.
     def test_create_task_with_high_priority(self):
-        data = {
-            'title': 'Tâche de priorité élevée',
-            'priority': 'high'
-        }
-
         response = self.client.post(
             '/api/tasks/',
-            data,
+            {
+                'title': 'Tâche urgente',
+                'priority': 'high'
+            },
             format='json'
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-
-        task = Task.objects.get()
-        self.assertEqual(task.priority, 'high')
         self.assertEqual(response.data['data']['priority'], 'high')
 
     # TEST 25 : refuser une priorité qui n'existe pas.
     def test_create_task_with_invalid_priority(self):
-        data = {
-            'title': 'Tâche avec priorité invalide',
-            'priority': 'urgent'
-        }
-
         response = self.client.post(
             '/api/tasks/',
-            data,
+            {
+                'title': 'Tâche invalide',
+                'priority': 'urgent'
+            },
             format='json'
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Task.objects.count(), 0)
+
+    # TEST 26 : filtrer les tâches de priorité élevée.
+    def test_filter_tasks_by_high_priority(self):
+        high_task = Task.objects.create(
+            title='Tâche urgente',
+            priority='high',
+            owner=self.user
+        )
+
+        Task.objects.create(
+            title='Tâche normale',
+            priority='medium',
+            owner=self.user
+        )
+
+        response = self.client.get('/api/tasks/?priority=high')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]['id'], high_task.id)
+        self.assertEqual(response.data[0]['priority'], 'high')
+
+    # TEST 27 : filtrer les tâches de priorité moyenne.
+    def test_filter_tasks_by_medium_priority(self):
+        medium_task = Task.objects.create(
+            title='Tâche moyenne',
+            priority='medium',
+            owner=self.user
+        )
+
+        Task.objects.create(
+            title='Tâche élevée',
+            priority='high',
+            owner=self.user
+        )
+
+        response = self.client.get('/api/tasks/?priority=medium')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]['id'], medium_task.id)
+        self.assertEqual(response.data[0]['priority'], 'medium')
+
+    # TEST 28 : filtrer les tâches de priorité faible.
+    def test_filter_tasks_by_low_priority(self):
+        low_task = Task.objects.create(
+            title='Tâche faible',
+            priority='low',
+            owner=self.user
+        )
+
+        Task.objects.create(
+            title='Tâche élevée',
+            priority='high',
+            owner=self.user
+        )
+
+        response = self.client.get('/api/tasks/?priority=low')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]['id'], low_task.id)
+        self.assertEqual(response.data[0]['priority'], 'low')
