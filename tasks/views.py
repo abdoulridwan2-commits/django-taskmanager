@@ -1,4 +1,4 @@
-
+from .pagination import TaskPagination
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -11,7 +11,9 @@ from .permissions import IsTaskOwner
 
 
 class TaskViewSet(viewsets.ModelViewSet):
+    
     serializer_class = TaskSerializer
+    pagination_class = TaskPagination
     permission_classes = [IsAuthenticated, IsTaskOwner]
 
     def get_queryset(self):
