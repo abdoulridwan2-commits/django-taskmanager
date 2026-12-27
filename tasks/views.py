@@ -3,6 +3,8 @@ from rest_framework import viewsets, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 
+from django.db.models import Case, When, Value, IntegerField
+
 from .models import Task
 from .serializers import TaskSerializer
 from .permissions import IsTaskOwner
@@ -13,6 +15,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated, IsTaskOwner]
 
     def get_queryset(self):
+
         # Récupérer uniquement les tâches de l'utilisateur connecté
         queryset = Task.objects.filter(owner=self.request.user)
 
@@ -30,9 +33,46 @@ class TaskViewSet(viewsets.ModelViewSet):
         if priority in ['low', 'medium', 'high']:
             queryset = queryset.filter(priority=priority)
 
+        # Récupérer le paramètre de tri
+        ordering = self.request.query_params.get('ordering')
+
+        # Définir les tris autorisés
+        allowed_orderings = [
+            'created_at',
+            '-created_at',
+            'due_date',
+            '-due_date',
+            'title',
+            '-title',
+            'priority',
+            '-priority'
+        ]
+
+        # Tri personnalisé par priorité
+        if ordering in ['priority', '-priority']:
+
+            queryset = queryset.annotate(
+                priority_order=Case(
+                    When(priority='low', then=Value(1)),
+                    When(priority='medium', then=Value(2)),
+                    When(priority='high', then=Value(3)),
+                    output_field=IntegerField()
+                )
+            )
+
+            if ordering == 'priority':
+                queryset = queryset.order_by('priority_order')
+            else:
+                queryset = queryset.order_by('-priority_order')
+
+        # Tri classique pour les autres champs
+        elif ordering in allowed_orderings:
+            queryset = queryset.order_by(ordering)
+
         return queryset
 
     def create(self, request, *args, **kwargs):
+
         serializer = self.get_serializer(data=request.data)
 
         if serializer.is_valid():
