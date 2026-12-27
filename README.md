@@ -47,6 +47,7 @@ Django-TaskManager/
 │   ├── urls.py
 │   ├── admin.py
 │   └── tests.py
+|   |__ pagination.py
 │
 ├── manage.py
 ├── db.sqlite3
