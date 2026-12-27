@@ -515,3 +515,172 @@ class TaskAPITestCase(APITestCase):
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]['id'], low_task.id)
         self.assertEqual(response.data[0]['priority'], 'low')
+
+    # TEST 29 : trier les tâches par date de création.
+    def test_order_tasks_by_creation_date(self):
+        old_task = Task.objects.create(
+            title='Ancienne tâche',
+            owner=self.user
+        )
+
+        new_task = Task.objects.create(
+            title='Nouvelle tâche',
+            owner=self.user
+        )
+
+        # Modifier les dates pour obtenir un ordre prévisible.
+        Task.objects.filter(id=old_task.id).update(
+            created_at=timezone.now() - timedelta(days=2)
+        )
+
+        Task.objects.filter(id=new_task.id).update(
+            created_at=timezone.now()
+        )
+
+        response = self.client.get('/api/tasks/?ordering=created_at')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data[0]['id'], old_task.id)
+        self.assertEqual(response.data[1]['id'], new_task.id)
+
+    # TEST 30 : trier les tâches par date limite.
+    def test_order_tasks_by_due_date(self):
+        later_task = Task.objects.create(
+            title='Tâche avec date éloignée',
+            due_date=timezone.localdate() + timedelta(days=10),
+            owner=self.user
+        )
+
+        earlier_task = Task.objects.create(
+            title='Tâche avec date proche',
+            due_date=timezone.localdate() + timedelta(days=2),
+            owner=self.user
+        )
+
+        response = self.client.get('/api/tasks/?ordering=due_date')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data[0]['id'], earlier_task.id)
+        self.assertEqual(response.data[1]['id'], later_task.id)
+
+    # TEST 31 : trier les tâches par ordre alphabétique.
+    def test_order_tasks_by_title(self):
+        Task.objects.create(
+            title='Zèbre',
+            owner=self.user
+        )
+
+        Task.objects.create(
+            title='Apprendre Django',
+            owner=self.user
+        )
+
+        Task.objects.create(
+            title='Comprendre Python',
+            owner=self.user
+        )
+
+        response = self.client.get('/api/tasks/?ordering=title')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        titles = [task['title'] for task in response.data]
+
+        self.assertEqual(
+            titles,
+            ['Apprendre Django', 'Comprendre Python', 'Zèbre']
+        )
+
+    # TEST 32 : trier les priorités de faible à élevée.
+    def test_order_tasks_by_priority_ascending(self):
+        high_task = Task.objects.create(
+            title='Tâche urgente',
+            priority='high',
+            owner=self.user
+        )
+
+        medium_task = Task.objects.create(
+            title='Tâche moyenne',
+            priority='medium',
+            owner=self.user
+        )
+
+        low_task = Task.objects.create(
+            title='Tâche faible',
+            priority='low',
+            owner=self.user
+        )
+
+        response = self.client.get('/api/tasks/?ordering=priority')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        task_ids = [task['id'] for task in response.data]
+
+        self.assertEqual(
+            task_ids,
+            [low_task.id, medium_task.id, high_task.id]
+        )
+
+    # TEST 33 : trier les priorités d'élevée à faible.
+    def test_order_tasks_by_priority_descending(self):
+        low_task = Task.objects.create(
+            title='Tâche faible',
+            priority='low',
+            owner=self.user
+        )
+
+        medium_task = Task.objects.create(
+            title='Tâche moyenne',
+            priority='medium',
+            owner=self.user
+        )
+
+        high_task = Task.objects.create(
+            title='Tâche urgente',
+            priority='high',
+            owner=self.user
+        )
+
+        response = self.client.get('/api/tasks/?ordering=-priority')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        task_ids = [task['id'] for task in response.data]
+
+        self.assertEqual(
+            task_ids,
+            [high_task.id, medium_task.id, low_task.id]
+        )
+
+    # TEST 34 : combiner le filtrage et le tri.
+    def test_combine_priority_filter_and_ordering(self):
+        high_task = Task.objects.create(
+            title='Tâche urgente',
+            priority='high',
+            completed=False,
+            owner=self.user
+        )
+
+        Task.objects.create(
+            title='Tâche moyenne',
+            priority='medium',
+            completed=False,
+            owner=self.user
+        )
+
+        Task.objects.create(
+            title='Tâche terminée',
+            priority='high',
+            completed=True,
+            owner=self.user
+        )
+
+        response = self.client.get(
+            '/api/tasks/?completed=false&priority=high&ordering=-created_at'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]['id'], high_task.id)
+        self.assertEqual(response.data[0]['priority'], 'high')
