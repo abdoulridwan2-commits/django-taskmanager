@@ -54,7 +54,7 @@ class TaskAPITestCase(APITestCase):
         response = self.client.get('/api/tasks/')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
+        self.assertEqual(len(response.data['results']), 1)
 
     # TEST 3 : ne pas voir les tâches des autres.
     def test_user_cannot_see_other_users_tasks(self):
@@ -72,7 +72,7 @@ class TaskAPITestCase(APITestCase):
         response = self.client.get('/api/tasks/')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 0)
+        self.assertEqual(len(response.data['results']), 0)
 
     # TEST 4 : modifier sa tâche.
     def test_update_task(self):
@@ -355,8 +355,8 @@ class TaskAPITestCase(APITestCase):
         response = self.client.get('/api/tasks/?completed=true')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]['id'], completed_task.id)
+        self.assertEqual(len(response.data['results']), 1)
+        self.assertEqual(response.data['results'][0]['id'], completed_task.id)
 
     # TEST 20 : afficher uniquement les tâches non terminées.
     def test_filter_incomplete_tasks(self):
@@ -375,8 +375,8 @@ class TaskAPITestCase(APITestCase):
         response = self.client.get('/api/tasks/?completed=false')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]['id'], incomplete_task.id)
+        self.assertEqual(len(response.data['results']), 1)
+        self.assertEqual(response.data['results'][0]['id'], incomplete_task.id)
 
     # TEST 21 : afficher toutes les tâches sans filtre.
     def test_list_all_tasks_without_filter(self):
@@ -395,7 +395,7 @@ class TaskAPITestCase(APITestCase):
         response = self.client.get('/api/tasks/')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 2)
+        self.assertEqual(len(response.data['results']), 2)
 
     # TEST 22 : créer une tâche avec une priorité faible.
     def test_create_task_with_low_priority(self):
@@ -470,9 +470,9 @@ class TaskAPITestCase(APITestCase):
         response = self.client.get('/api/tasks/?priority=high')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]['id'], high_task.id)
-        self.assertEqual(response.data[0]['priority'], 'high')
+        self.assertEqual(len(response.data['results']), 1)
+        self.assertEqual(response.data['results'][0]['id'], high_task.id)
+        self.assertEqual(response.data['results'][0]['priority'], 'high')
 
     # TEST 27 : filtrer les tâches de priorité moyenne.
     def test_filter_tasks_by_medium_priority(self):
@@ -491,9 +491,9 @@ class TaskAPITestCase(APITestCase):
         response = self.client.get('/api/tasks/?priority=medium')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]['id'], medium_task.id)
-        self.assertEqual(response.data[0]['priority'], 'medium')
+        self.assertEqual(len(response.data['results']), 1)
+        self.assertEqual(response.data['results'][0]['id'], medium_task.id)
+        self.assertEqual(response.data['results'][0]['priority'], 'medium')
 
     # TEST 28 : filtrer les tâches de priorité faible.
     def test_filter_tasks_by_low_priority(self):
@@ -512,9 +512,9 @@ class TaskAPITestCase(APITestCase):
         response = self.client.get('/api/tasks/?priority=low')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]['id'], low_task.id)
-        self.assertEqual(response.data[0]['priority'], 'low')
+        self.assertEqual(len(response.data['results']), 1)
+        self.assertEqual(response.data['results'][0]['id'], low_task.id)
+        self.assertEqual(response.data['results'][0]['priority'], 'low')
 
     # TEST 29 : trier les tâches par date de création.
     def test_order_tasks_by_creation_date(self):
@@ -528,7 +528,6 @@ class TaskAPITestCase(APITestCase):
             owner=self.user
         )
 
-        # Modifier les dates pour obtenir un ordre prévisible.
         Task.objects.filter(id=old_task.id).update(
             created_at=timezone.now() - timedelta(days=2)
         )
@@ -540,8 +539,10 @@ class TaskAPITestCase(APITestCase):
         response = self.client.get('/api/tasks/?ordering=created_at')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data[0]['id'], old_task.id)
-        self.assertEqual(response.data[1]['id'], new_task.id)
+
+        task_ids = [task['id'] for task in response.data['results']]
+
+        self.assertEqual(task_ids, [old_task.id, new_task.id])
 
     # TEST 30 : trier les tâches par date limite.
     def test_order_tasks_by_due_date(self):
@@ -560,8 +561,10 @@ class TaskAPITestCase(APITestCase):
         response = self.client.get('/api/tasks/?ordering=due_date')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data[0]['id'], earlier_task.id)
-        self.assertEqual(response.data[1]['id'], later_task.id)
+
+        task_ids = [task['id'] for task in response.data['results']]
+
+        self.assertEqual(task_ids, [earlier_task.id, later_task.id])
 
     # TEST 31 : trier les tâches par ordre alphabétique.
     def test_order_tasks_by_title(self):
@@ -584,7 +587,7 @@ class TaskAPITestCase(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        titles = [task['title'] for task in response.data]
+        titles = [task['title'] for task in response.data['results']]
 
         self.assertEqual(
             titles,
@@ -615,7 +618,7 @@ class TaskAPITestCase(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        task_ids = [task['id'] for task in response.data]
+        task_ids = [task['id'] for task in response.data['results']]
 
         self.assertEqual(
             task_ids,
@@ -646,7 +649,7 @@ class TaskAPITestCase(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        task_ids = [task['id'] for task in response.data]
+        task_ids = [task['id'] for task in response.data['results']]
 
         self.assertEqual(
             task_ids,
@@ -681,6 +684,76 @@ class TaskAPITestCase(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]['id'], high_task.id)
-        self.assertEqual(response.data[0]['priority'], 'high')
+        self.assertEqual(len(response.data['results']), 1)
+        self.assertEqual(response.data['results'][0]['id'], high_task.id)
+        self.assertEqual(response.data['results'][0]['priority'], 'high')
+
+    # TEST 35 : vérifier que la première page contient 5 tâches.
+    def test_pagination_first_page_contains_five_tasks(self):
+        for number in range(7):
+            Task.objects.create(
+                title=f'Tâche {number}',
+                owner=self.user
+            )
+
+        response = self.client.get('/api/tasks/?page=1')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['count'], 7)
+        self.assertEqual(len(response.data['results']), 5)
+        self.assertIsNotNone(response.data['next'])
+        self.assertIsNone(response.data['previous'])
+
+    # TEST 36 : vérifier que la deuxième page contient les tâches restantes.
+    def test_pagination_second_page_contains_remaining_tasks(self):
+        for number in range(7):
+            Task.objects.create(
+                title=f'Tâche {number}',
+                owner=self.user
+            )
+
+        response = self.client.get('/api/tasks/?page=2')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['count'], 7)
+        self.assertEqual(len(response.data['results']), 2)
+        self.assertIsNone(response.data['next'])
+        self.assertIsNotNone(response.data['previous'])
+
+    # TEST 37 : vérifier que la pagination respecte les utilisateurs.
+    def test_pagination_only_returns_current_user_tasks(self):
+        other_user = User.objects.create_user(
+            username='otheruser',
+            password='password123'
+        )
+
+        for number in range(6):
+            Task.objects.create(
+                title=f'Ma tâche {number}',
+                owner=self.user
+            )
+
+        Task.objects.create(
+            title='Tâche d’un autre utilisateur',
+            owner=other_user
+        )
+
+        response = self.client.get('/api/tasks/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['count'], 6)
+        self.assertEqual(len(response.data['results']), 5)
+
+        for task in response.data['results']:
+            self.assertNotEqual(task['title'], 'Tâche d’un autre utilisateur')
+
+    # TEST 38 : refuser une page qui n'existe pas.
+    def test_pagination_invalid_page(self):
+        Task.objects.create(
+            title='Ma seule tâche',
+            owner=self.user
+        )
+
+        response = self.client.get('/api/tasks/?page=2')
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

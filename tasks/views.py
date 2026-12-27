@@ -1,17 +1,17 @@
-from .pagination import TaskPagination
+
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-
 from django.db.models import Case, When, Value, IntegerField
 
 from .models import Task
 from .serializers import TaskSerializer
 from .permissions import IsTaskOwner
+from .pagination import TaskPagination
 
 
 class TaskViewSet(viewsets.ModelViewSet):
-    
+
     serializer_class = TaskSerializer
     pagination_class = TaskPagination
     permission_classes = [IsAuthenticated, IsTaskOwner]
@@ -63,13 +63,17 @@ class TaskViewSet(viewsets.ModelViewSet):
             )
 
             if ordering == 'priority':
-                queryset = queryset.order_by('priority_order')
+                queryset = queryset.order_by('priority_order', 'id')
             else:
-                queryset = queryset.order_by('-priority_order')
+                queryset = queryset.order_by('-priority_order', '-id')
 
         # Tri classique pour les autres champs
         elif ordering in allowed_orderings:
-            queryset = queryset.order_by(ordering)
+            queryset = queryset.order_by(ordering, 'id')
+
+        # Tri par défaut si aucun tri valide n'est demandé
+        else:
+            queryset = queryset.order_by('-created_at', '-id')
 
         return queryset
 
