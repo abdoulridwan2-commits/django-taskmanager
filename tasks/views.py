@@ -2,6 +2,8 @@
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.filters import SearchFilter
+
 from django.db.models import Case, When, Value, IntegerField
 
 from .models import Task
@@ -15,6 +17,10 @@ class TaskViewSet(viewsets.ModelViewSet):
     serializer_class = TaskSerializer
     pagination_class = TaskPagination
     permission_classes = [IsAuthenticated, IsTaskOwner]
+
+    # Activer la recherche
+    filter_backends = [SearchFilter]
+    search_fields = ['title', 'description']
 
     def get_queryset(self):
 
