@@ -868,3 +868,83 @@ class TaskAPITestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['count'], 0)
         self.assertEqual(len(response.data['results']), 0)
+
+class TaskStatisticsTests(APITestCase):
+
+    def setUp(self):
+        # Création de deux utilisateurs
+        self.user = User.objects.create_user(
+            username="statsuser",
+            password="test12345"
+        )
+
+        self.other_user = User.objects.create_user(
+            username="otheruser",
+            password="test12345"
+        )
+
+        # Authentification du premier utilisateur
+        self.client.force_authenticate(user=self.user)
+
+        # Création des tâches du premier utilisateur
+        Task.objects.create(
+            title="Tâche terminée",
+            completed=True,
+            priority="high",
+            owner=self.user
+        )
+
+        Task.objects.create(
+            title="Tâche non terminée",
+            completed=False,
+            priority="medium",
+            owner=self.user
+        )
+
+        # Création d'une tâche appartenant à un autre utilisateur
+        Task.objects.create(
+            title="Tâche autre utilisateur",
+            completed=True,
+            priority="low",
+            owner=self.other_user
+        )
+
+    def test_statistics_counts_tasks(self):
+        response = self.client.get("/api/tasks/stats/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["total_tasks"], 2)
+        self.assertEqual(response.data["completed_tasks"], 1)
+        self.assertEqual(response.data["incomplete_tasks"], 1)
+
+    def test_statistics_counts_priorities(self):
+        response = self.client.get("/api/tasks/stats/")
+
+        self.assertEqual(response.data["tasks_by_priority"]["high"], 1)
+        self.assertEqual(response.data["tasks_by_priority"]["medium"], 1)
+        self.assertEqual(response.data["tasks_by_priority"]["low"], 0)
+
+    def test_statistics_calculates_progress(self):
+        response = self.client.get("/api/tasks/stats/")
+
+        self.assertEqual(response.data["progress_percentage"], 50.0)
+
+    def test_statistics_excludes_other_users_tasks(self):
+        response = self.client.get("/api/tasks/stats/")
+
+        self.assertEqual(response.data["total_tasks"], 2)
+
+    def test_statistics_with_no_tasks(self):
+        new_user = User.objects.create_user(
+            username="emptyuser",
+            password="test12345"
+        )
+
+        self.client.force_authenticate(user=new_user)
+
+        response = self.client.get("/api/tasks/stats/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["total_tasks"], 0)
+        self.assertEqual(response.data["completed_tasks"], 0)
+        self.assertEqual(response.data["progress_percentage"], 0)
