@@ -757,3 +757,114 @@ class TaskAPITestCase(APITestCase):
         response = self.client.get('/api/tasks/?page=2')
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+    # TEST 39 : rechercher une tâche par son titre.
+    def test_search_tasks_by_title(self):
+        task = Task.objects.create(
+            title='Apprendre Django REST',
+            description='Créer une API',
+            owner=self.user
+        )
+
+        response = self.client.get('/api/tasks/?search=Django')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['count'], 1)
+        self.assertEqual(response.data['results'][0]['id'], task.id)
+
+    # TEST 40 : rechercher une tâche par sa description.
+    def test_search_tasks_by_description(self):
+        task = Task.objects.create(
+            title='Mon projet',
+            description='Continuer le développement Django',
+            owner=self.user
+        )
+
+        response = self.client.get('/api/tasks/?search=Continuer')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['count'], 1)
+        self.assertEqual(response.data['results'][0]['id'], task.id)
+
+    # TEST 41 : vérifier une recherche sans résultat.
+    def test_search_tasks_without_result(self):
+        Task.objects.create(
+            title='Apprendre Python',
+            description='Développer avec Python',
+            owner=self.user
+        )
+
+        response = self.client.get('/api/tasks/?search=JavaScript')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['count'], 0)
+        self.assertEqual(len(response.data['results']), 0)
+
+    # TEST 42 : combiner recherche et priorité.
+    def test_search_tasks_with_priority_filter(self):
+        high_task = Task.objects.create(
+            title='Apprendre Django',
+            description='Projet API',
+            priority='high',
+            owner=self.user
+        )
+
+        Task.objects.create(
+            title='Apprendre Django',
+            description='Autre projet',
+            priority='low',
+            owner=self.user
+        )
+
+        response = self.client.get(
+            '/api/tasks/?search=Django&priority=high'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['count'], 1)
+        self.assertEqual(response.data['results'][0]['id'], high_task.id)
+
+    # TEST 43 : combiner recherche et statut.
+    def test_search_tasks_with_completed_filter(self):
+        incomplete_task = Task.objects.create(
+            title='Apprendre Django',
+            completed=False,
+            owner=self.user
+        )
+
+        Task.objects.create(
+            title='Apprendre Django',
+            completed=True,
+            owner=self.user
+        )
+
+        response = self.client.get(
+            '/api/tasks/?search=Django&completed=false'
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['count'], 1)
+        self.assertEqual(
+            response.data['results'][0]['id'],
+            incomplete_task.id
+        )
+
+    # TEST 44 : ne pas rechercher dans les tâches des autres utilisateurs.
+    def test_search_does_not_return_other_users_tasks(self):
+        other_user = User.objects.create_user(
+            username='searchuser',
+            password='password123'
+        )
+
+        Task.objects.create(
+            title='Apprendre Django',
+            description='Tâche privée',
+            owner=other_user
+        )
+
+        response = self.client.get('/api/tasks/?search=Django')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['count'], 0)
+        self.assertEqual(len(response.data['results']), 0)
