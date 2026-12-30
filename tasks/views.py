@@ -3,8 +3,9 @@ from rest_framework import viewsets, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.filters import SearchFilter
+from rest_framework.decorators import action
 
-from django.db.models import Case, When, Value, IntegerField
+from django.db.models import Case, When, Value, IntegerField, Count, Q
 
 from .models import Task
 from .serializers import TaskSerializer
@@ -77,7 +78,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         elif ordering in allowed_orderings:
             queryset = queryset.order_by(ordering, 'id')
 
-        # Tri par défaut si aucun tri valide n'est demandé
+        # Tri par défaut
         else:
             queryset = queryset.order_by('-created_at', '-id')
 
@@ -102,3 +103,42 @@ class TaskViewSet(viewsets.ModelViewSet):
             serializer.errors,
             status=status.HTTP_400_BAD_REQUEST
         )
+
+    # STATISTIQUES DES TÂCHES
+    @action(detail=False, methods=['get'], url_path='stats')
+    def statistics(self, request):
+
+        # Récupérer toutes les tâches de l'utilisateur connecté
+        tasks = Task.objects.filter(owner=request.user)
+
+        # Calculer les statistiques principales
+        total = tasks.count()
+
+        completed = tasks.filter(completed=True).count()
+
+        incomplete = tasks.filter(completed=False).count()
+
+        # Calculer le nombre de tâches pour chaque priorité
+        priorities = tasks.aggregate(
+            low=Count('id', filter=Q(priority='low')),
+            medium=Count('id', filter=Q(priority='medium')),
+            high=Count('id', filter=Q(priority='high'))
+        )
+
+        # Calculer le pourcentage de progression
+        progress = round((completed / total) * 100, 2) if total > 0 else 0
+
+        # Construire la réponse JSON
+        data = {
+            'total_tasks': total,
+            'completed_tasks': completed,
+            'incomplete_tasks': incomplete,
+            'progress_percentage': progress,
+            'tasks_by_priority': {
+                'low': priorities['low'],
+                'medium': priorities['medium'],
+                'high': priorities['high']
+            }
+        }
+
+        return Response(data, status=status.HTTP_200_OK)
